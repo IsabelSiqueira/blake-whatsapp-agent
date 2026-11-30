@@ -1,0 +1,10 @@
+
+# Dependências e ambientes virtuais
+node_modules/
+venv/
+__pycache__/
+.env
+
+# Sessão e cache do WhatsApp (NUNCA subir isso para o GitHub)
+.wwebjs_auth/
+.wwebjs_cache/
