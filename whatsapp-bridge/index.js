@@ -2,58 +2,63 @@ const { Client, LocalAuth } = require('whatsapp-web.js');
 const qrcode = require('qrcode-terminal');
 const axios = require('axios');
 
-// URL do Webhook do n8n (criaremos esse fluxo na Etapa 3)
-// Usamos 'webhook-test' enquanto estivermos construindo e testando no n8n
-const N8N_WEBHOOK_URL = 'http://localhost:5678/webhook-test/blake';
+// Use /webhook/blake com o fluxo PUBLICADO no n8n (ou /webhook-test/blake apenas durante testes manuais)
+const N8N_WEBHOOK_URL = 'http://localhost:5678/webhook/blake';
 
-// Inicializa o cliente do WhatsApp salvando a sessão localmente
-// LocalAuth evita ter que ler o QR Code toda vez que reiniciar o script
 const client = new Client({
     authStrategy: new LocalAuth(),
     puppeteer: {
+        headless: true,
         args: ['--no-sandbox', '--disable-setuid-sandbox']
     }
 });
 
-// 1. Gera o QR Code no terminal para você conectar seu WhatsApp
 client.on('qr', (qr) => {
-    console.log('\nEscaneie o QR Code abaixo com o WhatsApp que será o Blake (ou o seu próprio):');
+    console.log('\nEscaneie o QR Code abaixo:');
     qrcode.generate(qr, { small: true });
 });
 
-// 2. Confirma quando a conexão estiver pronta
+client.on('authenticated', () => {
+    console.log('🔐 Sessão autenticada com sucesso.');
+});
+
+client.on('auth_failure', (msg) => {
+    console.error('❌ Falha na autenticação:', msg);
+});
+
+client.on('disconnected', (reason) => {
+    console.warn('⚠️ WhatsApp desconectado:', reason);
+});
+
 client.on('ready', () => {
     console.log('✅ Blake está conectado e ouvindo o WhatsApp!');
 });
 
-// 3. Escuta TODAS as mensagens (inclusive as que você mesma enviar, via 'message_create')
-// Usamos 'message_create' porque se você usar seu próprio número na conversa compartilhada,
-// o evento comum 'message' ignoraria o que você mesma digita!
 client.on('message_create', async (msg) => {
-    const texto = msg.body.trim();
+    // Log bruto para confirmar que o WhatsApp Web está entregando eventos ao Node
+    //console.log(`[LOG BRUTO] De: ${msg.from} | Tipo: ${msg.type} | Texto: "${msg.body}"`);
 
-    // Ignora mensagens que não mencionam "blake" (case-insensitive)
-    // E evita loop infinito ignorando mensagens enviadas pelo próprio robô (que começarão com "🤖")
+    const texto = (msg.body || '').trim();
+
     if (!texto.toLowerCase().includes('blake') || texto.startsWith('🤖')) {
         return;
     }
 
-    console.log(`\n📩 Comando detectado: "${texto}"`);
+    console.log(`📩 Comando validado para o n8n: "${texto}"`);
 
     try {
-        // Envia os dados da mensagem para o n8n processar
         const response = await axios.post(N8N_WEBHOOK_URL, {
             mensagem: texto,
             remetente: msg.from,
             timestamp: msg.timestamp
         });
 
-        // Se o n8n já devolver uma resposta pronta, o Blake responde na mesma conversa
         if (response.data && response.data.resposta) {
             await msg.reply(`🤖 ${response.data.resposta}`);
+            console.log('📤 Resposta enviada no WhatsApp com sucesso.');
         }
     } catch (error) {
-        console.error('❌ Erro ao falar com o n8n (verifique se o Webhook está ativo):', error.message);
+        console.error('❌ Erro ao chamar o n8n:', error.response?.status, error.message);
     }
 });
 
