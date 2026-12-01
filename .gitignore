@@ -1,10 +1,18 @@
 
-# Dependências e ambientes virtuais
+# Node.js e WhatsApp Web (NUNCA subir sessões autenticadas)
 node_modules/
-venv/
-__pycache__/
-.env
-
-# Sessão e cache do WhatsApp (NUNCA subir isso para o GitHub)
+whatsapp-bridge/node_modules/
+whatsapp-bridge/.wwebjs_auth/
+whatsapp-bridge/.wwebjs_cache/
 .wwebjs_auth/
 .wwebjs_cache/
+
+# Python
+venv/
+python-helper/venv/
+__pycache__/
+*.pyc
+
+# Variáveis de ambiente e sistema
+.env
+.DS_Store
